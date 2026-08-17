@@ -86,7 +86,14 @@ skip with: "Auto-QA timed out. Run the QA command manually for full testing."
 
 ## Gathering Context for the Sub-Agent
 
-Before spawning the sub-agent, gather:
+**Default dispatch: FOLDED.** This capability's verdict rides the
+Gate 1–3 independent reviewer (see quality-gates.workflow.md, Gate 8)
+— the criteria and context below travel in THAT one dispatch. Spawn a
+dedicated QA sub-agent only when the folded path is unavailable; a
+first-session build paying a second loop instance to re-ask the Gate-1
+question was the field duplication the fold removes.
+
+Before dispatching (folded or dedicated), gather:
 
 1. **Spec path** — `.sage/work/*/spec.md`
 2. **Plan path** — `.sage/work/*/plan.md`
@@ -268,17 +275,19 @@ Include verbatim in the sub-agent prompt:
 > You do not decide the loop; you report findings. The decision is
 > computed from them.
 >
-> A critical or major must come with a witness: a failing test you
-> wrote and ran, a concrete repro (input → observed → expected), or an
-> execution trace. If you cannot demonstrate it, report it — it will be
-> recorded as substantive. This is not a penalty; it is the definition
-> of the severities.
+> A critical or major must carry a witness — a failing test you wrote
+> and ran, a concrete repro (input → observed → expected), or an
+> execution trace — or a citation that resolves: a spec clause,
+> constitution rule, or requirement that actually exists. Citations are
+> checked mechanically against the cycle's spec/plan and the
+> constitution; one that resolves nowhere counts as no citation. A
+> finding with neither witness nor resolving citation is recorded as
+> substantive. This is not a penalty; it is the definition of the
+> severities.
 >
 > An empty finding list is a valid, creditable outcome; you are scored
-> on precision, not volume. Every critical/major must cite the spec
-> clause, constitution rule, or requirement it violates — a finding
-> that cites nothing is capped at substantive automatically, so spend
-> your effort on citations and witnesses, not on quantity.
+> on precision, not volume. Spend your effort on witnesses and
+> resolvable citations, not on quantity.
 
 Findings are ONE fenced ```json block — an array of objects (prose
 outside it is not parsed):

@@ -279,10 +279,49 @@ review_loop:
   witness_capping: true     # false restores severity-as-reported
   scope_check: true         # false restores v1 (no diff-scope check on fixes)
   review_model: inherit     # inherit | cheap (savings unclaimed until measured)
+  disputed_disposition: true  # a Phase-A-disputed entry (cannot-reproduce /
+                              # DISPUTED-STANDS) needs a disposition before any
+                              # STOP; false restores the vanish-into-STOP_CLEAN
+  citation_check: true      # citations must resolve against spec/plan/
+                            # constitution to sustain critical/major; fail-soft
+                            # (no sources on disk = check skipped, loudly);
+                            # false restores unvalidated citations
+  phase_a_scope: all        # all (default) | fixed — verify only Sage-Fix-
+                            # claimed entries per round; flip awaits E17
+  fix_now_blocking_only: true   # fix-now buys rounds for critical/major or
+                                # disputed entries only; false restores
+                                # any-entry round-buying (the field's
+                                # advisory-stop-never-stops pathology)
+  late_finding_disposition: defer  # rounds>1 non-blocking findings
+                                   # auto-defer to cleanup.md (machine-
+                                   # written at the stop); open restores
+                                   # the late-nit treadmill
 ```
 
-An *absent* block reads as v2; `mode` and `witness_capping` are part of the
-enforcement floor while v2 is active.
+One ledger, several checkpoint loops: `review.py open-instance <ledger>
+--checkpoint <spec|plan|code|qa>` marks each loop's start, and cap,
+stall, and the round number count per instance (markerless ledgers keep
+legacy whole-history behavior).
+
+`verify_timeout` (top-level, gates family — not in the `review_loop:`
+block) bounds Gate 5's suite and build runs: default 600 seconds, env
+`SAGE_VERIFY_TIMEOUT` wins over config. Expiry is a FAIL with the
+output tail as evidence — a hanging test is a defect surfaced, never a
+silent hang, never a skip. Go suites get `-timeout=120s` injected
+unless the project's `GOFLAGS` already carries one; JS runners run
+under `CI=true` so watch modes never engage.
+
+Non-blocking findings settle in one command instead of N: `review.py
+disposition-batch <ledger> [F-ids...] [--severity cosmetic] --action
+reject --reason ...` (or `--action defer --ticket <one cleanup
+ticket>`). Every entry keeps its own ledger record; only the
+round-trips collapse.
+
+An *absent* block reads as v2; `mode`, `witness_capping`, and
+`disputed_disposition` are part of the enforcement floor while v2 is active
+(the config-gate blocks an agent softening any of them — flipping the
+disputed guard off restores the vanish, which is exactly the escape a
+pressured fixer would reach for).
 
 Reviewer model on opencode: `review_model` governs claude-code; on
 opencode the reviewer's model is bound the same way the judge's is — by

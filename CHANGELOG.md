@@ -2,6 +2,197 @@
 
 All notable changes to Sage will be documented in this file.
 
+## [1.3.21] — watchdog cleanup-order fix: a fast-failing suite is a FAIL, never a "timeout"
+
+One fix, shipped immediately because v1.3.20's flagship carries it:
+the bounded-verification cleanup swept the watcher's sleep BEFORE
+killing the watcher, which let the watcher subshell advance and write
+a spurious sentinel — mislabeling fast-FAILING suites as timeouts
+(exit codes were always correct; the diagnosis hint — "raise
+verify_timeout" — pointed at the wrong cause). The order is now
+kill-watcher-first (orphaned sleeps are harmless by construction: the
+watcher runs on /dev/null and cannot hold the caller's pipe), and the
+watcher bails unless the runner is still alive. Caught flaky (2 of 3
+runs) by the bash-3.2 docker smoke — AFTER the v1.3.20 tag, because
+the release chain piped the smoke through `tail`, swallowing its exit
+code. Stable 5/5 after the fix. Process lesson recorded with the
+work: pipeline exit codes in release batteries, and a validator that
+only runs locally is a validator the tag can outrun.
+
+## [1.3.20] — loop field economics: an advisory stop actually stops, and verification is bounded
+
+Field investigation of three production projects (ledger histories, git
+timing, config forensics) found where loop wall-clock actually goes —
+and it was not where v1.3.19 looked. The heavy loops were DOCUMENT
+loops; the round-extender was the disposition menu's economics; and the
+"main agent loading for hours after a subagent stopped" was an
+unbounded `go test -race` behind an SPA build at round close. Every
+change below is field-derived; the E16–E18 re-run is the release
+acceptance for the economics claims (until it runs, they are
+field-derived, not eval-measured).
+
+- **fix-now buys rounds for blocking or disputed entries only.** The
+  field's agents picked fix-now for cosmetics because it was the only
+  disposition needing no reason and no ticket — converting every
+  advisory stop into another full round (pancake closed round 2 at
+  0/0/1/2 open yet recorded CONTINUE; finhub's exit record:
+  `F-022:fix-now`). The tool now refuses it on open
+  substantive/cosmetic entries, naming the alternatives. Restore knob:
+  `review_loop.fix_now_blocking_only: false`.
+- **Late non-blocking findings auto-defer.** Rounds >1 discoveries of
+  substantive/cosmetic findings intake as pending defers ticketed
+  `cleanup.md` — recorded, non-blocking, sealed at the stop — and
+  close-round WRITES the ticket file itself (machine-owned, like
+  decisions.md). The fix→new-nit→fix treadmill ends at the tool; new
+  criticals/majors still block. Restore knob:
+  `review_loop.late_finding_disposition: open`.
+- **Instance-aware ledger.** `review.py open-instance --checkpoint
+  <name>` marks each checkpoint loop's start; the derived iteration,
+  the cap, and stall detection count per instance (field ledgers hit
+  exit records at iter=13 against a cap of 5, and a marker no longer
+  reads as a zero-weight round fabricating phantom stalls). Markerless
+  ledgers keep legacy behavior byte-identically. The eval grader
+  learned the same semantics — per-instance max_rounds and
+  monotonicity — which also fixes a pre-existing false-flag on real
+  multi-instance ledgers.
+- **Bounded verification, wired to the actual hang site.**
+  `sage-verify.sh` runs suite AND build under a portable watchdog
+  (`verify_timeout`, default 600s; env `SAGE_VERIFY_TIMEOUT` wins;
+  bash-3.2-safe, no GNU timeout, no `wait -n` — mechanics documented in
+  the new `sage-bounded.sh`, which the bash-3.2 docker smoke now
+  EXERCISES, not just parses). Timeout = sentinel AND nonzero rc — a
+  FAIL with the output tail as evidence, never a hang, never a skip. Go
+  suites get `-timeout=120s` unless the project's GOFLAGS carries one;
+  JS runners run under `CI=true`. And the quality-locked round-close
+  closing proof is BOUND to the gate script — the field hang was a raw
+  `make test` at round close that no gate watchdog reached.
+- **Document rounds cost document money.** Rounds whose fixes touched
+  only spec/plan/adr artifacts record `doc-only round: <files>` instead
+  of running the code suite (the field ran four full suites for one
+  spec review).
+- **Gate 8 (auto-QA) folds into the independent review always** — not
+  only on resume close-out; a first-session build was paying a whole
+  second loop instance to re-ask the Gate-1 question.
+- **Subagent exit hygiene.** Implementer and reviewer templates mandate
+  zero leftover processes (single-run suites, `CI=true`, kill what you
+  start); the orchestrator sweeps for leaked processes after every
+  Task return.
+- Knob/gate audit done up front this cycle: none of the three new knobs
+  weakens enforcement when softened (each makes loops longer or gates
+  stricter), so none joins the config-gate floor; all are
+  single-reader, so no first-wins/last-wins divergence exists to bomb.
+
+## [1.3.19] — review-loop hardening: the disputed hole closed, declarations validated, ceremony scaled to severity
+
+Vendored fallback refreshed from sage-memory 0.13.2. The refresh
+clobbers the worktree DB-keying paragraph the vendored sage-memory
+SKILL carried (a sage-side hand-edit never upstreamed — the documented
+anti-pattern); the behavior itself is unaffected (the session-init hook
+surfaces the `set_project(<main root>)` call in worktrees). The
+paragraph needs an upstream PR to sage-memory's
+`src/sage_memory/skills/` to return durably.
+
+An independent review of the v2 review loop (spec + evidence in the
+cycle's private work dir) found the controller's edges softer than its
+core: a disputed critical could vanish into STOP_CLEAN, and both
+severity escape hatches — citations and witnesses — were self-declared.
+The architecture stands; the edges are now enforced.
+
+- **Disputed findings can no longer vanish (the S2 hole).** A
+  Phase-A-disputed entry — `--cannot-reproduce` or `DISPUTED-STANDS`,
+  no `relitigates` field — used to drop out of `OPEN_STATUSES` and the
+  verdict with it: a sole disputed critical closed STOP_CLEAN 0/0/0/0
+  with no human decision, which also made cannot-reproduce the fixer's
+  cheapest path past any blocking finding. Now it never drives CONTINUE
+  (the v1 runaway stays closed) but blocks every STOP until it gets a
+  disposition; sealing covers it; the exit record carries `disputed=`;
+  `report` renders the Phase-A evidence. Intake-disputed re-raises
+  (`relitigates` set) keep their by-design non-blocking behavior.
+  Restore knob: `review_loop.disputed_disposition: false`.
+- **Citations must resolve to sustain critical/major.** Intake resolves
+  `cited_rule` against the cycle's spec/plan and the constitution
+  (per-kind source selection); an unresolvable citation counts as no
+  citation for capping and is flagged `citation_unresolved`. Fail-soft
+  in one direction only: no source of the cited kind on disk = check
+  skipped, loudly, never a cap for missing context. Restore knob:
+  `review_loop.citation_check: false`.
+- **`disposition-batch`: one decision across many entries, atomically.**
+  Explicit IDs and/or `--severity` selector; defers share one cleanup
+  ticket; every entry keeps its own ledger record — RR-7 kept, the N
+  interactive round-trips collapsed to one.
+- **The fix round's ceremony now scales with severity (docs).** Blocking
+  findings get witness-first, one-commit-per-finding, and check-diff;
+  substantive/cosmetic entries settle at STOP via dispositions instead
+  of being fixed inside the loop by default.
+- **`Sage-Fix` may name several findings.** check-diff widens scope to
+  the union of the named findings' anchors ∪ witnesses ∪ collateral —
+  a loosening only to entries the ledger holds; unknown trailer IDs are
+  advisory; single-ID commits are byte-identical (pinned by the
+  existing suite).
+- **`phase_a_scope` knob (default `all`, unchanged behavior).** `fixed`
+  scopes Phase A to Sage-Fix-claimed entries plus one full pass on the
+  stopping round; the flip is a measured decision (E17 guards ledger
+  amnesia).
+- The four review capabilities' output contract now states the rule the
+  code enforces — witness OR resolving citation, else substantive — in
+  place of witness-required prose the tool never enforced.
+
+An independent review of the hardening itself (same session, fresh
+pass) closed four more edges before anything shipped:
+
+- **`disputed_disposition` joined the config-gate's review floor** —
+  without that, flipping the knob was the fixer's cheapest escape past
+  a blocking finding; the gate now blocks `disputed_disposition: false`
+  while v2 is active, on both the Edit/Write path and the coarse Bash
+  matcher (C11b/C11c pin it).
+- **fix-now now buys EXACTLY one round, as documented.** The
+  disposition used to survive a NOT-FIXED / cannot-reproduce verdict,
+  and fix_now preempts both the stall check and the cap — an unbounded
+  loop. Any Phase-A verdict now spends it.
+- **`Sage-Fix: F-001, F-002` parses** — a comma-separated trailer used
+  to drop the suffixed token, silently narrowing scope and
+  manufacturing a spurious advisory plus a machine major.
+- **Settled findings don't widen check-diff scope** — a trailer naming
+  a fixed/rejected/deferred ID no longer licenses touching its anchor
+  (advisory recorded); and `adr`-kind citations resolve against the
+  cycle's own markdown docs, so architect-mode citations aren't
+  spuriously capped.
+
+A third pass attacked the second round's own fixes (the newest, least-
+reviewed code — the 1.3.18 lesson) and closed two more:
+
+- **The review-floor booleans joined the contradictory-duplicate
+  guard.** The config-gate reads flags first-occurrence while
+  `review.py` reads last-block-wins — so appending a duplicate
+  `witness_capping: false` (or `disputed_disposition: false`) after an
+  existing `true` passed the gate yet disarmed the floor. Pre-existing
+  for `witness_capping`; both keys now trip the reader-divergence check
+  (C11d/C11e).
+- **check-diff refuses a settled invocation.** The trailer path already
+  declined to widen scope through settled findings; invoking
+  `check-diff --finding` on a fixed/rejected/deferred entry was the
+  same smuggling channel through the front door — now fails closed
+  (fixes apply to open/not-fixed/disputed entries).
+
+A mutation audit then tested the tests themselves: six mutants, each
+reverting one load-bearing decision (the disputed-pending requirement,
+the relitigates discriminator, the citation cap, the settled-scope
+exclusion, the source resolver, the broadened STOP refusal). Five died
+to exactly the intended pins; the survivor — the belt-and-braces STOP
+refusal, unreachable through the decision table — gained a direct
+stub-driven test, so every claimed behavior now kills its own revert.
+
+A fourth pass attacked round three's fixes and found no code defect —
+the convergence signal. It verified by execution: value-form reader
+agreement across both config readers (the one divergence, uppercase
+`FALSE`, over-blocks — the gate's conservative direction, not a
+bypass); legacy pre-hardening ledgers inherit the disputed guard; a
+re-raised Phase-A-disputed finding merges without escaping its
+disposition. One stale hook header comment fixed. Accepted residuals,
+documented at the code: witness self-declaration at intake (disciplined
+by materialize-or-cannot-reproduce, which now has teeth); E16–E18
+agentic re-runs remain budget-gated.
+
 ## [1.3.18] — parallel implementation lanes: the plan's structure becomes machine state, and lanes are code-scheduled (A6→A8→A7→A9)
 
 ### Re-review (round four): the rebuilds attacked, two fresh classes closed, convergence reached

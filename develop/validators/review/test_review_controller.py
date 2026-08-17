@@ -192,14 +192,104 @@ class CleanAndSettledTest(unittest.TestCase):
              finding("F-003", "major", status="deferred")]))
         self.assertEqual(d["action"], "STOP_CLEAN")
 
-    def test_disputed_does_not_count_open(self):
-        d = sf.decide({}, 1, [], ledger=ledger(
-            [finding("F-001", "critical", status="disputed", witnessed=True)]))
-        self.assertEqual(d["action"], "STOP_CLEAN")
-
     def test_not_fixed_counts_open(self):
         d = sf.decide({}, 2, [], ledger=ledger(
             [finding("F-001", "major", status="not-fixed", witnessed=True)]))
+        self.assertEqual(d["action"], "CONTINUE")
+
+
+class DisputedGuardTest(unittest.TestCase):
+    """A Phase-A-disputed entry is contested, not resolved. It must not
+    drive CONTINUE (that would hand the reviewer back the verdict the v2
+    design took away), and it must not vanish from the verdict either —
+    the S2 hole: cannot-reproduce on a sole critical used to yield
+    STOP_CLEAN 0/0/0/0 with no human decision. The `relitigates` field
+    discriminates: intake-disputed re-raises keep their by-design
+    non-blocking behavior (the guard); Phase-A-disputed entries force a
+    disposition at every STOP (the fix)."""
+
+    def test_phase_a_disputed_critical_cannot_stop_clean(self):
+        d = sf.decide({}, 1, [], ledger=ledger(
+            [finding("F-001", "critical", status="disputed", witnessed=True)]))
+        self.assertEqual(d["action"], "STOP_ADVISORY")
+        self.assertEqual(d["dispositions_required"], ["F-001"])
+        self.assertEqual(d["disputed_pending"], ["F-001"])
+        self.assertEqual(d["counts"]["critical"], 0)   # never drives CONTINUE
+
+    def test_relitigation_disputed_still_stops_clean(self):
+        f = finding("F-001", "critical", status="disputed", witnessed=True)
+        f["relitigates"] = "F-000"
+        d = sf.decide({}, 1, [], ledger=ledger([f]))
+        self.assertEqual(d["action"], "STOP_CLEAN")
+        self.assertEqual(d["dispositions_required"], [])
+        self.assertEqual(d["disputed_pending"], [])
+
+    def test_disputed_fix_now_buys_a_round(self):
+        f = finding("F-001", "critical", status="disputed", witnessed=True,
+                    disposition="fix-now")
+        d = sf.decide({}, 1, [], ledger=ledger([f]))
+        self.assertEqual(d["action"], "CONTINUE")
+        self.assertIn("F-001", d["fix_now"])
+
+    def test_disputed_pending_defer_stops_advisory_not_clean(self):
+        # Symmetric with an open entry whose defer awaits sealing: decided,
+        # not yet sealed — the stop is ADVISORY, and close-round seals it.
+        f = finding("F-001", "critical", status="disputed", witnessed=True,
+                    disposition={"action": "defer", "ticket": "T-9"})
+        d = sf.decide({}, 1, [], ledger=ledger([f]))
+        self.assertEqual(d["action"], "STOP_ADVISORY")
+        self.assertEqual(d["dispositions_required"], [])
+
+    def test_guard_off_restores_prior_behavior(self):
+        d = sf.decide({}, 1, [], ledger=ledger(
+            [finding("F-001", "critical", status="disputed", witnessed=True)],
+            config={"disputed_disposition": False}))
+        self.assertEqual(d["action"], "STOP_CLEAN")
+
+
+class InstanceSlicingTest(unittest.TestCase):
+    """Cap and stall are per checkpoint instance: `_decide_v2` slices
+    history after the last {"instance": ...} marker and never treats a
+    marker as a zero-weight round (which would fabricate stalls)."""
+
+    MAJ1 = {"critical": 0, "major": 1, "substantive": 0, "cosmetic": 0}
+    MAJ2 = {"critical": 0, "major": 2, "substantive": 0, "cosmetic": 0}
+
+    def test_stall_does_not_cross_a_marker(self):
+        # The real field shape: the previous instance ENDS clean (weight
+        # 0), then a marker, then the new instance's first dirty round.
+        # Unsliced, the terminal 0 + marker 0 read as two trailing
+        # non-improvements — a phantom ESCALATE on round 1.
+        clean = {"critical": 0, "major": 0, "substantive": 0, "cosmetic": 0}
+        history = [
+            {"iteration": 1, "counts": self.MAJ1, "result": "CONTINUE"},
+            {"iteration": 2, "counts": clean, "result": "STOP_CLEAN"},
+            {"instance": "plan"},
+        ]
+        d = sf.decide({}, 1, [], ledger=counts_ledger(major=1,
+                                                      history=history))
+        self.assertEqual(d["action"], "CONTINUE")        # not ESCALATE
+
+    def test_stall_within_instance_still_escalates(self):
+        history = [
+            {"instance": "plan"},
+            {"iteration": 1, "counts": self.MAJ1, "result": "CONTINUE"},
+            {"iteration": 2, "counts": self.MAJ1, "result": "CONTINUE"},
+        ]
+        d = sf.decide({}, 3, [], ledger=counts_ledger(major=1,
+                                                      history=history))
+        self.assertEqual(d["action"], "ESCALATE")
+
+    def test_marker_is_not_a_zero_weight_round(self):
+        # Unsliced, the marker reads as weight 0 between 6 and 3 — two
+        # trailing non-improvements and a phantom ESCALATE.
+        history = [
+            {"iteration": 1, "counts": self.MAJ2, "result": "CONTINUE"},
+            {"instance": "code"},
+            {"iteration": 1, "counts": self.MAJ1, "result": "CONTINUE"},
+        ]
+        d = sf.decide({}, 2, [], ledger=counts_ledger(major=1,
+                                                      history=history))
         self.assertEqual(d["action"], "CONTINUE")
 
 

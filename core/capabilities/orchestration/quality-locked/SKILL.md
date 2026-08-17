@@ -32,7 +32,7 @@ normally fires):
 | /build | After spec [A] | spec review |
 | /build | After plan [A] | plan review |
 | /build | Gate 3 (during quality gates) | code quality review |
-| /build | After gates pass | auto-QA |
+| /build | After gates pass | auto-QA — FOLDED into the Gate 3 loop's reviewer (quality-gates workflow); never a separate loop instance |
 | /architect | After design [A] | ADR review |
 | /architect | After plan [A] | plan review |
 | /fix | After diagnosis [A] | root cause review |
@@ -236,13 +236,25 @@ interaction) still applies on both paths.
 What changes and why: the reviewer loses the verdict — findings are
 structured evidence, the decision is computed by
 `sage/runtime/tools/review.py` + `sage_flags.py` from ledger facts. A
-finding that cites nothing and demonstrates nothing is capped at
-substantive on intake and never blocks. Findings, once recorded, cannot
-be forgotten or silently re-raised.
+finding that cites nothing (or whose citation resolves against no
+spec/plan/constitution source — intake checks) and demonstrates nothing
+is capped at substantive on intake and never blocks. Findings, once
+recorded, cannot be forgotten or silently re-raised — including
+disputed ones: a Phase-A-disputed entry (cannot-reproduce, or
+DISPUTED-STANDS) never drives another round, but it must receive a
+disposition before any STOP records (`review_loop.disputed_disposition:
+false` restores the old vanish).
 
 Per iteration (1..cap, default cap 5 — `review_loop.iteration_cap`):
 
 ```
+0. FIRST round of each checkpoint only: open the instance —
+     python3 sage/runtime/tools/review.py open-instance \
+       .sage/work/<slug>/review-ledger.json --checkpoint <spec|plan|code|qa>
+   One ledger carries every checkpoint's loop; cap, stall, and the
+   round number count WITHIN the instance (field ledgers hit exit
+   records at iter=13 against a cap of 5 before this existed).
+
 1. Assemble the input packet (template in the review capability's
    "Input packet (v2)" section) and dispatch the review sub-agent.
 
@@ -271,28 +283,58 @@ Per iteration (1..cap, default cap 5 — `review_loop.iteration_cap`):
                     capability), increment, loop.
    - STOP_CLEAN:    exit loop, continue the workflow.
    - STOP_ADVISORY / STOP_CAP: close-round REFUSES to record until every
-                    open entry has a disposition. Present the remaining
-                    entries (`review.py report`) with the disposition
-                    menu below, record each choice via
-                    `review.py disposition`, then close-round again.
+                    open AND every Phase-A-disputed entry has a
+                    disposition. Present the remaining entries
+                    (`review.py report`) with the disposition menu
+                    below, record the choices — `review.py disposition`
+                    per entry, or ONE `review.py disposition-batch` for
+                    several sharing a decision — then close-round again.
    - ESCALATE:      render `review.py report`, present the escalation
                     prompt. The controller does not spend past a stall.
 ```
 
-Disposition menu (per remaining open entry, RR-7):
+Disposition menu (per remaining open or disputed entry, RR-7):
 
 ```
 [F] Fix now — one more fix round for this finding (converts the stop
-    back into CONTINUE for it)
-[D] Defer — ticketed; requires a ticket/issue ref, witness test stays
-    red-marked in the suite
+    back into CONTINUE for it). BLOCKING or DISPUTED entries only —
+    the tool refuses it on a substantive/cosmetic (a non-blocking
+    finding buying rounds was the field's advisory-stop-never-stops
+    pathology; human override: review_loop.fix_now_blocking_only: false)
+[D] Defer — ticketed; requires a ticket/issue ref — `cleanup.md` is the
+    canonical cycle ticket (close-round writes the file itself); witness
+    test stays red-marked in the suite
 [X] Reject — requires a reason, recorded; re-raising it later needs
     the anchor to have actually changed
+[B] Batch — one decision across several entries:
+    `review.py disposition-batch <ledger> [F-ids...] [--severity
+    substantive|cosmetic] --action defer --ticket <one cleanup ticket>`
+    (or `--action reject --reason ...`). Every entry still gets its own
+    ledger record; only the round-trips collapse.
 ```
+
+Rounds >1 non-blocking discoveries never reach this menu: intake
+auto-defers them to `cleanup.md` on arrival
+(`review_loop.late_finding_disposition: open` restores the old flow) —
+the fix→new-nit→fix treadmill ends at the tool. Round-1
+substantives/cosmetics DO reach the menu; settle them in ONE command:
+`review.py disposition-batch <ledger> --severity substantive --action
+defer --ticket cleanup.md` (same for `cosmetic`, or `--action reject
+--reason ...`). close-round writes `cleanup.md` itself at the sealing
+stop; deferred findings are fixed AFTER the loop exits, as ordinary
+work with ordinary commits.
 
 ### Fix round (v2) — witness-first, one finding one commit
 
-On CONTINUE, fix open findings in severity order. Per finding:
+On CONTINUE, fix the BLOCKING findings — criticals, and majors beyond
+`major_budget` — in severity order; the witness-first ceremony below is
+theirs. Substantive and cosmetic entries are NOT fixed inside the loop
+by default: they stay open and are settled at STOP with dispositions
+(the `[B]` batch path collapses N of them into one command — defers
+share one cleanup ticket). Fixing a substantive anyway is allowed when
+it shares an anchor or commit with a blocking fix (cluster rule, step
+3); ceremony must scale with severity, not with count. Per blocking
+finding:
 
 1. **Materialize the witness before touching code.** `witness.kind:
    test` — run it, confirm red at HEAD. `repro`/`trace` — write the
@@ -302,8 +344,10 @@ On CONTINUE, fix open findings in severity order. Per finding:
    it (red or green as the code warrants; an empty test cell over green
    code is still a fix). If the witness cannot be reproduced at HEAD:
    `review.py verify <ledger> --iteration N --cannot-reproduce <F-id>
-   --evidence "<run output>"` — bounced to the controller, never
-   silently skipped. (The tdd-gate already blocks a source edit without
+   --evidence "<run output>"` — bounced to the controller as a Phase-A
+   dispute that must be dispositioned before any STOP records, never
+   silently skipped and never a way out: a disputed finding does not
+   vanish from the verdict. (The tdd-gate already blocks a source edit without
    a test in scope; witness-first is that rule's loop-shaped
    application.)
 2. **Collateral safety (advisory):** when the packet's blast radius
@@ -311,8 +355,11 @@ On CONTINUE, fix open findings in severity order. Per finding:
    behavior with 1–3 asserts first (`tests/review/<F-id>-sentinel.*`).
    You cannot avoid breaking what nothing observes; sentinels are the
    cheapest observer.
-3. **Fix, then commit — ONE commit per finding** (cluster only findings
-   sharing an anchor), with trailers:
+3. **Fix, then commit — ONE commit per finding** (cluster findings only
+   when one change genuinely closes them together — then `Sage-Fix`
+   names ALL of them, e.g. `Sage-Fix: F-003 F-007`, and check-diff
+   widens scope to the union of their anchors ∪ witnesses), with
+   trailers:
 
    ```
    Sage-Fix: F-003
@@ -336,11 +383,19 @@ On CONTINUE, fix open findings in severity order. Per finding:
    silent, raise a spec finding and pause the code fix behind its
    disposition. `review_loop.scope_check: false` restores v1.
 5. **Per commit:** run the finding's witness + targeted tests for
-   touched files. **Per round close:** full suite + deterministic gates
-   on the fixed HEAD — the closing proof, never trimmed — and record it:
-   `review.py close-round ... --suite-evidence "<summary>"
-   --gates-evidence "<exits>"`, so the next Phase A verifies against
-   facts already on file.
+   touched files. **Per round close:** the closing proof runs THROUGH
+   the bounded gate script — `bash .sage/gates/scripts/sage-verify.sh
+   --quiet` plus the other deterministic gates on the fixed HEAD, NEVER
+   the raw runner (a raw `make test` at round close is exactly the
+   unbounded hang the watchdog exists to catch; the script's summary
+   line is the evidence) — and record it: `review.py close-round ...
+   --suite-evidence "<the script's summary line>" --gates-evidence
+   "<exits>"`, so the next Phase A verifies against facts already on
+   file. Rounds whose fixes touched ONLY spec/plan/adr artifacts run
+   document checks instead of the code suite — record
+   `--suite-evidence "doc-only round: <files>"` (free text; a code
+   suite proves nothing about a prose edit, and the field ran four
+   full suites for one spec review).
 
 Witness tests are permanent: they land with the fix, run in the suite
 thereafter, and are never deleted on STOP — a deferred finding's
