@@ -17,7 +17,7 @@
 
 ## 2. Tier A 契约回顾:标准是什么
 
-sage 的平台契约定义在 [CONTRACT.md](../runtime/platforms/CONTRACT.md)(源码已验证):
+sage 的平台契约定义在 [CONTRACT.md](../../runtime/platforms/CONTRACT.md)(源码已验证):
 
 ```
 A = pre-tool-veto ∧ post-tool-events ∧ subagent-dispatch
@@ -85,7 +85,7 @@ dsh 自带 **Claude Code 钩子协议适配包**(`packages/hooks/hooks-claude-co
 
 上一节的优势建立在「CC 载荷是 sage 门禁的 ABI」这一事实上。这个事实本身值得记录(源码已验证):
 
-**门禁 ABI 三件套**([sage-tdd-gate.sh](../runtime/platforms/claude-code/hooks/sage-tdd-gate.sh)):
+**门禁 ABI 三件套**([sage-tdd-gate.sh](../../runtime/platforms/claude-code/hooks/sage-tdd-gate.sh)):
 
 ```python
 tool = payload.get("tool_name") or ""
@@ -100,7 +100,7 @@ project_root = ... environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") ...
 三个原因:
 
 1. **历史起源**:sage 的第一个 Tier A 平台是 CC,门禁出生在 `runtime/platforms/claude-code/hooks/` 下,输入方言在出生时被冻成 CC 形状;之后所有平台(hermes 刚合的 Tier A 适配器同理)都是往这个既有 ABI 上接,门禁不改口音;
-2. **架构决策:one brain, many wires**——决策逻辑只写一份(brain),平台适配器只是「线」(wires)。opencode 适配器的源码注释直说([sage-plugin.js](../runtime/platforms/community/opencode/setup/sage-plugin.js) 第 12-17 行):`edit/patch/apply_patch → Edit(apply_patch 无 file_path,从 patchText 正则解析)`、`write → Write`、`bash → Bash`,「hands each gate {tool_name, tool_input, cwd} on stdin, reading exit 2」;
+2. **架构决策:one brain, many wires**——决策逻辑只写一份(brain),平台适配器只是「线」(wires)。opencode 适配器的源码注释直说([sage-plugin.js](../../runtime/platforms/community/opencode/setup/sage-plugin.js) 第 12-17 行):`edit/patch/apply_patch → Edit(apply_patch 无 file_path,从 patchText 正则解析)`、`write → Write`、`bash → Bash`,「hands each gate {tool_name, tool_input, cwd} on stdin, reading exit 2」;
 3. **成本账**:如果门禁要理解每个平台的方言,决策逻辑就有 N 份拷贝,而拷贝会漂移——**跨平台执法不一致**正是 sage 项目存在的意义所对抗的失败类。单一大脑 + 适配器测试套件钉死 journal schema 的字节级 parity,漂移被测试抓住而不是靠审计。边缘翻译成本是每平台 O(1) 且可测试的;门禁复制是 O(N) 的漂移风险,且没法保持诚实。
 
 一句话:**门禁只认一种载荷,不是因为只认识一种,而是「只认一种」本身就是设计目标——它让决策逻辑只有一份,让执法一致性成为可测试的性质,而不是可审计的承诺。**
@@ -116,10 +116,10 @@ project_root = ... environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") ...
 
 两条硬证据(源码已验证):
 
-1. **opencode 以不同画像达标**:它的 [platform.yaml](../runtime/platforms/community/opencode/platform.yaml) 里 `native-skill-discovery: false`(技能内联进 AGENTS.md)、`session-events: false`——两个能力与 CC 相反,但公式要求的三个承重能力齐了,于是 2026-07-17 起它就是 Tier A。如果标准是「CC 长什么样」,opencode 不会以一个不同画像达标;
+1. **opencode 以不同画像达标**:它的 [platform.yaml](../../runtime/platforms/community/opencode/platform.yaml) 里 `native-skill-discovery: false`(技能内联进 AGENTS.md)、`session-events: false`——两个能力与 CC 相反,但公式要求的三个承重能力齐了,于是 2026-07-17 起它就是 Tier A。如果标准是「CC 长什么样」,opencode 不会以一个不同画像达标;
 2. **CC 自己也不是全 `true`**:它的 `pre-tool-veto` 是 **attested**——承重的一半(子代理内否决)是无文档化的平台行为,靠探针证据 + 到期日养着。CC 是「最接近全 true 的平台」,不是「定义 Tier A 的平台」。
 
-仓库自己的用词最精确:[claude-code/platform.yaml](../runtime/platforms/claude-code/platform.yaml) 第一行写的是「Claude Code — **the reference platform**」——**参考实现**:执法第一次被机械化、门禁 ABI 的出生地、CI 能免费证明最多能力的平台。新平台移植以它为参照做等价物,但**等价的判据是能力公式,不是相似度**。套用 CONTRACT.md 的精神:**一个你可以「看起来像 CC」的 Tier,就是一个你可以搞错的 Tier**——所以 Tier 只能由能力推导,「像不像参考平台」不参与判断。
+仓库自己的用词最精确:[claude-code/platform.yaml](../../runtime/platforms/claude-code/platform.yaml) 第一行写的是「Claude Code — **the reference platform**」——**参考实现**:执法第一次被机械化、门禁 ABI 的出生地、CI 能免费证明最多能力的平台。新平台移植以它为参照做等价物,但**等价的判据是能力公式,不是相似度**。套用 CONTRACT.md 的精神:**一个你可以「看起来像 CC」的 Tier,就是一个你可以搞错的 Tier**——所以 Tier 只能由能力推导,「像不像参考平台」不参与判断。
 
 ## 8. 为什么现在不能叫 Tier A
 
@@ -149,7 +149,7 @@ dsh 与 opencode 不是竞争关系,是次序关系:opencode 是现在唯一已�
 
 ## 10. 落地路径(若要验证)
 
-按 [porting-sage_zh.md](porting-sage_zh.md) 体例,porting 是「让 conformance 套件通过」,不是向核心请愿:
+按 [porting-sage_zh.md](../porting-sage_zh.md) 体例,porting 是「让 conformance 套件通过」,不是向核心请愿:
 
 1. 写 `runtime/platforms/community/deepseek-harness/platform.yaml`,schema v2,**全 `false` 起步**;
 2. **spike 三判据**(一周内可证伪):
@@ -178,4 +178,4 @@ dsh 与 opencode 不是竞争关系,是次序关系:opencode 是现在唯一已�
 - dsh 服务与能力缝隙:[capability-seams.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.md)
 - Cordis 语义(waterfall 等):[cordis-primer.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.md)
 - dsh 仓库主页(预览声明、规模):[github.com/deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)
-- sage 侧:[CONTRACT.md](../runtime/platforms/CONTRACT.md)、[claude-code/platform.yaml](../runtime/platforms/claude-code/platform.yaml)、[opencode/platform.yaml](../runtime/platforms/community/opencode/platform.yaml)、[sage-tdd-gate.sh](../runtime/platforms/claude-code/hooks/sage-tdd-gate.sh)、[sage-plugin.js](../runtime/platforms/community/opencode/setup/sage-plugin.js)
+- sage 侧:[CONTRACT.md](../../runtime/platforms/CONTRACT.md)、[claude-code/platform.yaml](../../runtime/platforms/claude-code/platform.yaml)、[opencode/platform.yaml](../../runtime/platforms/community/opencode/platform.yaml)、[sage-tdd-gate.sh](../../runtime/platforms/claude-code/hooks/sage-tdd-gate.sh)、[sage-plugin.js](../../runtime/platforms/community/opencode/setup/sage-plugin.js)

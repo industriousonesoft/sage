@@ -16,13 +16,13 @@
 | 技能发现 | **attested**(靠 canary 探针养) | `ctx.skills` provider registry + `skill-filesystem`——**一等公民,不是平台行为** |
 | 类型安全 | 无——bash 脚本手解 JSON | TypeScript 类型事件(声明合并)+ 生成目录静态校验 `@mode` 与派发点 |
 
-最后一行是决定性的一条:sage 门禁是 **bash 脚本解析 stdin JSON**——那是 CC 的约束,不是美德。dsh 上同样的门禁会变成带类型的 TS policy 插件:没有 JSON 解析、没有 shell 脆弱性、vitest 直接测。opencode 适配器那个 `apply_patch` 无 file_path 的正则解析坑([sage-plugin.js](../runtime/platforms/community/opencode/setup/sage-plugin.js) 第 71-74 行),在 dsh 原生路线里**这类 bug 类别整体消失**。
+最后一行是决定性的一条:sage 门禁是 **bash 脚本解析 stdin JSON**——那是 CC 的约束,不是美德。dsh 上同样的门禁会变成带类型的 TS policy 插件:没有 JSON 解析、没有 shell 脆弱性、vitest 直接测。opencode 适配器那个 `apply_patch` 无 file_path 的正则解析坑([sage-plugin.js](../../runtime/platforms/community/opencode/setup/sage-plugin.js) 第 71-74 行),在 dsh 原生路线里**这类 bug 类别整体消失**。
 
-> **备注(参考平台 / reference platform)**:sage 契约里的用词([claude-code/platform.yaml](../runtime/platforms/claude-code/platform.yaml)):执法第一次被机械化、门禁 ABI 的出生地、CI 能免费证明最多能力的平台。新平台以它为参照做等价物,但等价的判据是能力公式,不是相似度。
+> **备注(参考平台 / reference platform)**:sage 契约里的用词([claude-code/platform.yaml](../../runtime/platforms/claude-code/platform.yaml)):执法第一次被机械化、门禁 ABI 的出生地、CI 能免费证明最多能力的平台。新平台以它为参照做等价物,但等价的判据是能力公式,不是相似度。
 
 ## 2. 路线 A:移植(adapter)
 
-把 sage 的门禁大脑不动,写一个 dsh 插件把工具载荷翻译成 CC 方言再进门禁——照 [sage-plugin.js](../runtime/platforms/community/opencode/setup/sage-plugin.js) 模板。
+把 sage 的门禁大脑不动,写一个 dsh 插件把工具载荷翻译成 CC 方言再进门禁——照 [sage-plugin.js](../../runtime/platforms/community/opencode/setup/sage-plugin.js) 模板。
 
 - **收益**:拿到的是**同一套已测量的执法**——13/13 同源的门禁、journal schema 的字节级 parity 可延续,评测结论(HARDENED-FLOOR、0-for-0 妥协数据)可援引。你在 dsh 上当天就有 Tier A 级执法;
 - **成本**:翻译层(每平台 O(1),可测试)+ preview 期的 attestation 重探负担;
@@ -105,5 +105,5 @@ sage 的架构史就是一个坑:**门禁出生时把 ABI 冻在了宿主的钩�
 - dsh 事件矩阵与生命周期:[event-producer-consumer.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/event-producer-consumer.md)、[agent-lifecycle.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/agent-lifecycle.md)
 - dsh 服务与能力缝隙:[capability-seams.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.md)
 - Cordis 语义:[cordis-primer.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.md)
-- sage 侧:[CONTRACT.md](../runtime/platforms/CONTRACT.md)、[claude-code/platform.yaml](../runtime/platforms/claude-code/platform.yaml)、[sage-plugin.js](../runtime/platforms/community/opencode/setup/sage-plugin.js)、[porting-sage_zh.md](porting-sage_zh.md)
+- sage 侧:[CONTRACT.md](../../runtime/platforms/CONTRACT.md)、[claude-code/platform.yaml](../../runtime/platforms/claude-code/platform.yaml)、[sage-plugin.js](../../runtime/platforms/community/opencode/setup/sage-plugin.js)、[porting-sage_zh.md](../porting-sage_zh.md)
 - 机制面结论(本文的前置):[deepseek-harness-sage-analysis_zh.md](deepseek-harness-sage-analysis_zh.md)

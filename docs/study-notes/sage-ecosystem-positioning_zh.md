@@ -28,9 +28,9 @@ sage 的生态位由三个条件同时成立定义,三者缺一即掉出该位�
 
 | 条件 | 内容 | 出处 |
 |---|---|---|
-| **机械执法** | 规则是代码不是指令——门禁在 `pre-tool` 拦截编辑/密钥/未经测试的改动,agent 无法自行关掉 | [README.md](../README.md)「Mechanical where it counts」;三档模型 0-for-0 妥协的对照评测(源码已验证) |
-| **跨底座可移植** | one brain, many wires:决策逻辑单源,平台适配器翻译宿主方言 | [CONTRACT.md](../runtime/platforms/CONTRACT.md)、[sage-plugin.js](../runtime/platforms/community/opencode/setup/sage-plugin.js)(源码已验证) |
-| **主张被测量** | measured, not asserted:对抗性场景 + 确定性打分器、无 LLM 裁判;公开回撤过自己的 claim | [eval-baseline.md](eval-baseline.md)、[HARDENED-FLOOR-2026-07-17.md](../develop/evals/HARDENED-FLOOR-2026-07-17.md)(源码已验证) |
+| **机械执法** | 规则是代码不是指令——门禁在 `pre-tool` 拦截编辑/密钥/未经测试的改动,agent 无法自行关掉 | [README.md](../../README.md)「Mechanical where it counts」;三档模型 0-for-0 妥协的对照评测(源码已验证) |
+| **跨底座可移植** | one brain, many wires:决策逻辑单源,平台适配器翻译宿主方言 | [CONTRACT.md](../../runtime/platforms/CONTRACT.md)、[sage-plugin.js](../../runtime/platforms/community/opencode/setup/sage-plugin.js)(源码已验证) |
+| **主张被测量** | measured, not asserted:对抗性场景 + 确定性打分器、无 LLM 裁判;公开回撤过自己的 claim | [eval-baseline.md](../eval-baseline.md)、[HARDENED-FLOOR-2026-07-17.md](../../develop/evals/HARDENED-FLOOR-2026-07-17.md)(源码已验证) |
 
 第三条是 sage 与「prompt 工程类技能包」的本质区别:技能包的卖点是内容,sage 的卖点是**诚实的测量**。第 3 节会看到,四类邻居各自最多占两条。
 
@@ -86,5 +86,5 @@ Tier 公式(`A = pre-tool-veto ∧ post-tool-events ∧ subagent-dispatch`)是 s
 
 ## Sources
 
-- sage 侧:[README.md](../README.md)、[eval-baseline.md](eval-baseline.md)、[CONTRACT.md](../runtime/platforms/CONTRACT.md)、[HARDENED-FLOOR-2026-07-17.md](../develop/evals/HARDENED-FLOOR-2026-07-17.md)
+- sage 侧:[README.md](../../README.md)、[eval-baseline.md](../eval-baseline.md)、[CONTRACT.md](../../runtime/platforms/CONTRACT.md)、[HARDENED-FLOOR-2026-07-17.md](../../develop/evals/HARDENED-FLOOR-2026-07-17.md)
 - 底座侧(dsh/Kilo,外部调研 2026-08-16~17):[deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)、[Kilo Code](https://github.com/Kilo-Org/kilocode)
